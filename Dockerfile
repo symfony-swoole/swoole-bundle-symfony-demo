@@ -6,6 +6,8 @@
 #                     8.6-zts-alpine3.25 (the php:8.6 images are ZTS unless the tag says "nts")
 #   SWOOLE_EXTENSION  openswoole or swoole (Swoole does not support PHP 8.6 yet)
 #   SWOOLE_VERSION    a git tag of openswoole/ext-openswoole or swoole/swoole-src
+#   SWOOLE_IO_URING   1 builds the extension with io_uring; 0, the default, without. Read the wiki page
+#                     "Performance settings" first: the container then needs settings of its own.
 #
 # compose.yaml sets them from PHP_TAG, SWOOLE_EXTENSION and SWOOLE_VERSION in your shell or in .env.local -
 # see the wiki page "Running the demo" for the list of combinations.
@@ -32,11 +34,17 @@ RUN --mount=type=bind,from=pie,source=/pie,target=/usr/local/bin/pie \
     pie install --no-cache arnaud-lb/inotify
 ARG SWOOLE_EXTENSION="openswoole"
 ARG SWOOLE_VERSION="v26.11.1"
+ARG SWOOLE_IO_URING="0"
 RUN set -eux; \
     if [ "${SWOOLE_EXTENSION}" = "openswoole" ]; then \
-        repository="openswoole/ext-openswoole"; flags=""; \
+        repository="openswoole/ext-openswoole"; io_uring_flags="--enable-io-uring"; \
     else \
-        repository="swoole/swoole-src"; flags=""; \
+        repository="swoole/swoole-src"; io_uring_flags="--enable-iouring --enable-uring-socket"; \
+    fi; \
+    flags=""; \
+    if [ "${SWOOLE_IO_URING}" = "1" ]; then \
+        apk add --no-cache liburing-dev; \
+        flags="${io_uring_flags}"; \
     fi; \
     git clone --depth 1 --branch "${SWOOLE_VERSION}" "https://github.com/${repository}.git" /tmp/swoole; \
     cd /tmp/swoole; \
@@ -48,8 +56,10 @@ RUN set -eux; \
     rm -rf /tmp/swoole
 
 FROM php:${PHP_TAG} AS base
+ARG SWOOLE_IO_URING="0"
 # the shared libraries the extensions above were linked against
 RUN apk add --no-cache libstdc++ libffi icu-libs && \
+    if [ "${SWOOLE_IO_URING}" = "1" ]; then apk add --no-cache liburing; fi && \
     addgroup -g 1000 -S app && \
     adduser -u 1000 -S -G app app && \
     mkdir -p /app/vendor /app/var && chown -R app:app /app

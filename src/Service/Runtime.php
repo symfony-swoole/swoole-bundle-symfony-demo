@@ -35,7 +35,23 @@ final readonly class Runtime
             'Symfony' => Kernel::VERSION,
             'Environment' => $this->environment,
             'Coroutines' => $this->coroutines ? 'on' : 'off',
+            'JIT' => $this->jit(),
         ];
+    }
+
+    /**
+     * Whether the JIT really runs, which opcache.jit alone does not say: OPcache off for the CLI, an empty
+     * buffer or a debugger leave it off with nothing but a warning at start.
+     */
+    private function jit(): string
+    {
+        $status = function_exists('opcache_get_status') ? opcache_get_status(false) : false;
+
+        if (!is_array($status) || !($status['jit']['on'] ?? false)) {
+            return 'off';
+        }
+
+        return (string) ini_get('opcache.jit');
     }
 
     /**

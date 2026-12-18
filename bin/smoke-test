@@ -8,6 +8,9 @@
 # Needs only sh, curl, awk and grep, so it runs on the host as well as in CI.
 set -eu
 
+# Every request below gives up after this many seconds: a hung server fails the check instead of stalling it.
+curl() { command curl --max-time 30 "$@"; }
+
 url="${1:-http://localhost:9501}"
 health_url="${2:-http://localhost:9300/healthz}"
 tmp="$(mktemp -d)"
@@ -19,7 +22,8 @@ fail() { printf '  FAIL  %s\n' "$1"; failures=$((failures + 1)); }
 
 printf 'Waiting for %s\n' "$url"
 attempt=0
-until curl -fs -o /dev/null "$url/"; do
+# a server whose master accepts connections while no worker answers them would hold curl forever
+until curl -fs --max-time 5 -o /dev/null "$url/"; do
     attempt=$((attempt + 1))
     if [ "$attempt" -ge 90 ]; then
         echo "The server did not answer within 90 seconds." >&2
@@ -32,10 +36,13 @@ curl -fs "$url/" > "$tmp/home.html"
 field() { sed -n "s|.*<dt>$1</dt><dd>\([^<]*\)</dd>.*|\1|p" "$tmp/home.html" | head -n 1; }
 environment="$(field Environment)"
 coroutines="$(field Coroutines)"
-printf 'PHP %s, %s, Symfony %s, environment %s, coroutines %s\n' \
-    "$(field PHP)" "$(field Extension)" "$(field Symfony)" "$environment" "$coroutines"
+jit="$(field JIT)"
+printf 'PHP %s, %s, Symfony %s, environment %s, coroutines %s, JIT %s\n' \
+    "$(field PHP)" "$(field Extension)" "$(field Symfony)" "$environment" "$coroutines" "$jit"
 
 grep -q 'Hello world!' "$tmp/home.html" && pass 'home page' || fail 'home page'
+# docker/php.ini turns the tracing JIT on; a worker that reports it off is running without it
+[ "$jit" = tracing ] && pass 'the tracing JIT is on in the worker' || fail "the JIT is ${jit:-unknown} in the worker"
 
 for path in /concurrency /stateful /messenger /demo.css; do
     status="$(curl -s -o /dev/null -w '%{http_code}' "$url$path")"
