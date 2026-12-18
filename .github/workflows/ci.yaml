@@ -36,7 +36,7 @@ jobs:
     env:
       COMPOSE: docker compose --env-file docker/env/${{ matrix.combination }}.env --profile prod
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build the production image
         run: $COMPOSE build prod
@@ -70,7 +70,7 @@ jobs:
     env:
       COMPOSE: docker compose --env-file docker/env/${{ matrix.combination }}.env
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Start the development container
         run: |
