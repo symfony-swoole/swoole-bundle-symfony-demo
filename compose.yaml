@@ -1,0 +1,58 @@
+# The demo in Docker. Which PHP and which Swoole extension it runs on comes from an env file:
+#
+#   docker compose up                                              PHP 8.4 with OpenSwoole (the default)
+#   docker compose --env-file docker/env/php8.5-swoole.env up      PHP 8.5 with Swoole
+#
+# docker/env lists every supported combination; the wiki page "Running the demo" explains them.
+
+x-build-args: &build-args
+    PHP_TAG: ${PHP_TAG:-8.4-cli-alpine3.23}
+    SWOOLE_EXTENSION: ${SWOOLE_EXTENSION:-openswoole}
+    SWOOLE_VERSION: ${SWOOLE_VERSION:-v26.11.1}
+
+services:
+    # Development: your checkout is mounted into the container, and swoole:server:watch restarts the server
+    # whenever a file changes.
+    app:
+        build:
+            context: .
+            target: dev
+            args: *build-args
+        image: swoole-bundle-symfony-demo:${COMBINATION:-php8.4-openswoole}-dev
+        environment:
+            APP_ENV: ${APP_ENV:-dev}
+            # Docker forwards the published ports from the host's address, not from 127.0.0.1
+            TRUSTED_HOSTS: ${TRUSTED_HOSTS:-localhost,127.0.0.1}
+        volumes:
+            - .:/app
+            # vendor/ and var/ depend on the PHP version and the extension, so each combination keeps its own.
+            # This also keeps them off a slow macOS/Windows bind mount.
+            - vendor:/app/vendor
+            - var:/app/var
+        ports:
+            - ${HTTP_PORT:-9501}:9501
+            - ${API_PORT:-9200}:9200
+            - ${HEALTH_PORT:-9300}:9300
+
+    # Production: the image has its dependencies and a warmed cache baked in, and nothing is mounted.
+    #   docker compose --profile prod up prod
+    # Set APP_ENV=coroutines (in the shell or in the env file) to run it with coroutines.
+    prod:
+        profiles: [prod]
+        build:
+            context: .
+            target: prod
+            args: *build-args
+        image: swoole-bundle-symfony-demo:${COMBINATION:-php8.4-openswoole}
+        environment:
+            APP_ENV: ${PROD_APP_ENV:-prod}
+            APP_SECRET: ${APP_SECRET:-change-me-for-anything-but-the-demo}
+        ports:
+            - ${HTTP_PORT:-9501}:9501
+            - ${HEALTH_PORT:-9300}:9300
+
+volumes:
+    vendor:
+        name: swoole-bundle-symfony-demo-vendor-${COMBINATION:-php8.4-openswoole}
+    var:
+        name: swoole-bundle-symfony-demo-var-${COMBINATION:-php8.4-openswoole}

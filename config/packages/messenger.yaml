@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=../schema.json
+messenger:
+    transports:
+        # Runs messages in the server's task workers: asynchronous, with no queue to run next to the app.
+        # Messages stay inside one server instance - use a real broker when they have to survive a restart
+        # or be shared between instances.
+        swoole: 'swoole://task'
+
+    routing:
+        App\Message\LuckyNumber: swoole

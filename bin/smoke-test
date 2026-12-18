@@ -1,0 +1,99 @@
+#!/bin/sh
+# Checks a running demo server over HTTP: every page answers, the session is shared, and the concurrency and
+# stateful-service demos behave the way the environment promises.
+#
+#   bin/smoke-test                                   checks http://localhost:9501 and http://localhost:9300
+#   bin/smoke-test http://localhost:8080 http://localhost:8081/healthz
+#
+# Needs only sh, curl, awk and grep, so it runs on the host as well as in CI.
+set -eu
+
+url="${1:-http://localhost:9501}"
+health_url="${2:-http://localhost:9300/healthz}"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+failures=0
+
+pass() { printf '  ok    %s\n' "$1"; }
+fail() { printf '  FAIL  %s\n' "$1"; failures=$((failures + 1)); }
+
+printf 'Waiting for %s\n' "$url"
+attempt=0
+until curl -fs -o /dev/null "$url/"; do
+    attempt=$((attempt + 1))
+    if [ "$attempt" -ge 90 ]; then
+        echo "The server did not answer within 90 seconds." >&2
+        exit 1
+    fi
+    sleep 1
+done
+
+curl -fs "$url/" > "$tmp/home.html"
+field() { sed -n "s|.*<dt>$1</dt><dd>\([^<]*\)</dd>.*|\1|p" "$tmp/home.html" | head -n 1; }
+environment="$(field Environment)"
+coroutines="$(field Coroutines)"
+printf 'PHP %s, %s, Symfony %s, environment %s, coroutines %s\n' \
+    "$(field PHP)" "$(field Extension)" "$(field Symfony)" "$environment" "$coroutines"
+
+grep -q 'Hello world!' "$tmp/home.html" && pass 'home page' || fail 'home page'
+
+for path in /concurrency /stateful /messenger /demo.css; do
+    status="$(curl -s -o /dev/null -w '%{http_code}' "$url$path")"
+    [ "$status" = 200 ] && pass "$path answers 200" || fail "$path answers $status"
+done
+
+status="$(curl -s -o /dev/null -w '%{http_code}' "$url/no-such-page")"
+[ "$status" = 404 ] && pass 'an unknown page answers 404' || fail "an unknown page answers $status"
+
+curl -fs -c "$tmp/cookies" -b "$tmp/cookies" -o /dev/null "$url/session"
+visits="$(curl -fs -c "$tmp/cookies" -b "$tmp/cookies" "$url/session" | sed -n 's|.*opened this page <strong>\([0-9]*\)</strong>.*|\1|p')"
+[ "$visits" = 2 ] && pass 'the session counts visits' || fail "the session counted $visits visits instead of 2"
+
+health="$(curl -s "$health_url" || true)"
+[ "$health" = '{"ok":true}' ] && pass 'the health endpoint is healthy' || fail "the health endpoint answered: $health"
+
+# Six requests that each sleep for one second, at once. The time they took is read from the server's own
+# clock - the earliest start to the latest finish - so it does not depend on the machine running this script.
+for i in 1 2 3 4 5 6; do
+    curl -fs "$url/sleep?ms=1000&i=$i" > "$tmp/sleep-$i.json" &
+done
+wait
+span="$(cat "$tmp"/sleep-*.json | awk -F'[:,}]' '{
+    for (i = 1; i < NF; i++) {
+        if ($i ~ /"started"/) { s = $(i + 1) + 0; if (min == "" || s < min) min = s }
+        if ($i ~ /"finished"/) { f = $(i + 1) + 0; if (f > max) max = f }
+    }
+} END { printf "%.2f", max - min }')"
+if [ "$coroutines" = on ]; then
+    awk "BEGIN { exit !($span < 1.8) }" && pass "six 1 s requests took ${span} s on one worker" \
+        || fail "six 1 s requests took ${span} s - coroutines should serve them at once"
+else
+    awk "BEGIN { exit !($span >= 2.5) }" && pass "six 1 s requests took ${span} s on two workers" \
+        || fail "six 1 s requests took ${span} s - two workers should need about 3 s"
+fi
+
+# Five requests at once, each greeting a different name: Greeter (a stateful service) must always answer the
+# name it was given. UnsafeGreeter, shared between coroutines, must not - that is what the demo shows.
+for name in Ada Grace Linus Rasmus Taylor; do
+    curl -fs "$url/greet?name=$name" > "$tmp/greet-$name.json" &
+done
+wait
+wrong_greeter=0
+wrong_unsafe=0
+for name in Ada Grace Linus Rasmus Taylor; do
+    grep -q "\"greeter\":\"Hello, $name!\"" "$tmp/greet-$name.json" || wrong_greeter=$((wrong_greeter + 1))
+    grep -q "\"unsafe_greeter\":\"Hello, $name!\"" "$tmp/greet-$name.json" || wrong_unsafe=$((wrong_unsafe + 1))
+done
+[ "$wrong_greeter" = 0 ] && pass 'Greeter answered every name' || fail "Greeter got $wrong_greeter names wrong"
+if [ "$coroutines" = on ]; then
+    [ "$wrong_unsafe" -gt 0 ] && pass "UnsafeGreeter mixed up $wrong_unsafe of 5 names, as it should" \
+        || fail 'UnsafeGreeter answered every name - it should have been shared between the coroutines'
+else
+    [ "$wrong_unsafe" = 0 ] && pass 'UnsafeGreeter answered every name' || fail "UnsafeGreeter got $wrong_unsafe names wrong"
+fi
+
+if [ "$failures" -gt 0 ]; then
+    printf '%s check(s) failed.\n' "$failures"
+    exit 1
+fi
+echo 'All checks passed.'

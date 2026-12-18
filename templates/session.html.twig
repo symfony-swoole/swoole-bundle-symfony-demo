@@ -1,0 +1,19 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Session - {{ parent() }}{% endblock %}
+
+{% block body %}
+    <h1>Session</h1>
+    <p class="lead">You have opened this page <strong>{{ visits }}</strong> time{{ visits == 1 ? '' : 's' }}.</p>
+
+    <p>
+        The session is stored in a Swoole Table: shared memory the server allocates before it forks its workers,
+        so every worker reads the same sessions without a database or Redis. Reload a few times and watch the
+        worker in the footer change while the count goes on.
+    </p>
+    <p>
+        Sessions in a Table are lost when the server stops. To keep them, swoole-bundle can store them through any
+        <code>SessionHandlerInterface</code>, such as Symfony's <code>PdoSessionHandler</code> - see the
+        <a href="https://github.com/symfony-swoole/swoole-bundle/blob/develop/docs/swoole-session.md">session docs</a>.
+    </p>
+{% endblock %}

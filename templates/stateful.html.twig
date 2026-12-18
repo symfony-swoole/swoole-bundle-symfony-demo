@@ -1,0 +1,68 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Stateful services - {{ parent() }}{% endblock %}
+
+{% block body %}
+    <h1>Stateful services</h1>
+    <p class="lead">Five requests at once, each greeting a different name.</p>
+
+    <p>
+        <code>/greet?name=…</code> stores the name in a service, waits 300 ms, and then reads it back. It does that
+        with two services that are the same class: <code>Greeter</code> and <code>UnsafeGreeter</code>.
+    </p>
+    <p>
+        Without coroutines both always answer the right name: a worker serves one request at a time, so nobody else
+        can change the service while a request waits. In the <code>coroutines</code> environment one worker serves
+        all five at once. <code>Greeter</code> is listed in
+        <code>swoole.platform.coroutines.stateful_services</code>, so every coroutine gets an instance of its own and
+        still answers right. <code>UnsafeGreeter</code> is not: the five requests share one instance, and each
+        reads whichever name was written last.
+    </p>
+
+    <p><button id="run" type="button">Send five requests</button></p>
+    <table id="results" class="results">
+        <thead><tr><th>Name sent</th><th>Greeter</th><th>UnsafeGreeter</th></tr></thead>
+        <tbody></tbody>
+    </table>
+
+    <p>
+        swoole-bundle cannot tell which of your services keep state - you list them. More on that:
+        <a href="https://github.com/symfony-swoole/swoole-bundle-symfony-demo/wiki/Coroutines">wiki</a>.
+    </p>
+{% endblock %}
+
+{% block javascripts %}
+<script>
+document.getElementById('run').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    const body = document.querySelector('#results tbody');
+    button.disabled = true;
+    body.replaceChildren();
+
+    const names = ['Ada', 'Grace', 'Linus', 'Rasmus', 'Taylor'];
+    const results = await Promise.all(names.map(async (name) => {
+        const response = await fetch('{{ path('greet') }}?name=' + encodeURIComponent(name), {cache: 'no-store'});
+        return {name, ...await response.json()};
+    }));
+
+    results.forEach((r) => {
+        const row = document.createElement('tr');
+        const cell = (text, ok) => {
+            const td = document.createElement('td');
+            td.textContent = text;
+            if (ok !== undefined) {
+                td.className = ok ? 'ok' : 'wrong';
+            }
+            return td;
+        };
+        row.append(
+            cell(r.name),
+            cell(r.greeter, r.greeter === r.expected),
+            cell(r.unsafe_greeter, r.unsafe_greeter === r.expected),
+        );
+        body.append(row);
+    });
+    button.disabled = false;
+});
+</script>
+{% endblock %}

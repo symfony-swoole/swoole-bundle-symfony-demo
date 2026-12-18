@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../schema.json
+# A container should log to its output, which Docker collects: everything goes to stderr.
+monolog:
+    channels:
+        - deprecation
+        - swoole.access_log
+
+    handlers:
+        main:
+            type: stream
+            path: php://stderr
+            level: '%env(LOG_LEVEL)%'
+            channels: ['!event', '!deprecation', '!swoole.access_log']
+        access_log:
+            type: stream
+            path: php://stdout
+            level: info
+            channels: ['swoole.access_log']
+            formatter: monolog.formatter.line.swoole.access_log
+
+when@prod: &prod
+    monolog:
+        handlers:
+            main:
+                formatter: monolog.formatter.json
+
+when@coroutines: *prod

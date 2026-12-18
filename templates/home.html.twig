@@ -1,0 +1,49 @@
+{% extends 'base.html.twig' %}
+
+{% block body %}
+    <h1>Hello world!</h1>
+    <p class="lead">Your lucky number is <strong>{{ lucky_number }}</strong>.</p>
+
+    <p>
+        This is a Symfony application served by a Swoole HTTP server, through
+        <a href="https://github.com/symfony-swoole/swoole-bundle">swoole-bundle</a>. There is no PHP-FPM and no web
+        server in front of it: the application boots once per worker process, and the worker then serves request
+        after request from memory.
+    </p>
+
+    <p class="callout">
+        Worker {{ worker.worker }} (pid {{ worker.pid }}) has served <strong>{{ served }}</strong>
+        request{{ served == 1 ? '' : 's' }} since it started. Reload the page: the number keeps going up, because
+        the service counting them outlives each request. The server has more than one worker, so you may land on
+        another one.
+    </p>
+
+    <h2>Try it</h2>
+    <ul class="demos">
+        <li>
+            <a href="{{ path('concurrency') }}">Concurrency</a>:
+            six requests that each wait one second, sent at once. How long they take depends on the number of
+            workers - and, in the <code>coroutines</code> environment, does not.
+        </li>
+        <li>
+            <a href="{{ path('stateful') }}">Stateful services</a>:
+            what happens to a service with state when one worker serves many requests at once.
+        </li>
+        <li>
+            <a href="{{ path('messenger') }}">Task workers</a>:
+            a Symfony Messenger message handled in a task worker, after the response has been sent.
+        </li>
+        <li>
+            <a href="{{ path('session') }}">Session</a>:
+            sessions kept in shared memory that every worker reads.
+        </li>
+        <li>
+            Health: <a href="http://localhost:9300/healthz">localhost:9300/healthz</a>, a liveness endpoint answered by a
+            process of its own, even while every worker is busy.
+        </li>
+        <li>
+            API server (dev only): <a href="http://localhost:9200/api/server">localhost:9200/api/server</a> - the
+            server's settings and metrics. <code>PATCH</code> reloads the workers, <code>DELETE</code> stops the server.
+        </li>
+    </ul>
+{% endblock %}

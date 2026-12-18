@@ -1,0 +1,25 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Task workers - {{ parent() }}{% endblock %}
+
+{% block body %}
+    <h1>Task workers</h1>
+    <p class="lead">Lucky number <strong>{{ lucky_number }}</strong> has been sent to a task worker.</p>
+
+    <p>
+        The controller dispatched a <code>LuckyNumber</code> message to the <code>swoole://task</code> Messenger
+        transport. The server handed it to a task worker - a process of its own - and this page was sent without
+        waiting for it. Look at the server's output:
+    </p>
+    <pre>docker compose logs app</pre>
+    <p>
+        You will find a line written by <code>LuckyNumberHandler</code>, from <code>task-0</code>, with the pid of
+        the task worker and the pid of the worker that sent it ({{ worker.pid }}).
+    </p>
+
+    <p>
+        The transport needs no broker, but its messages live only as long as the server: use a real queue
+        (AMQP, Redis, Doctrine) for messages that must survive a restart or reach other servers.
+        Details: <a href="https://github.com/symfony-swoole/swoole-bundle-symfony-demo/wiki/Task-workers-and-Messenger">wiki</a>.
+    </p>
+{% endblock %}

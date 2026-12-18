@@ -1,0 +1,100 @@
+name: CI
+
+# Builds the demo for every supported combination of PHP and Swoole/OpenSwoole, on x64 and arm64, and checks
+# that it works in each of its environments. Runs weekly too, so a new release of PHP, an extension, the bundle
+# or Symfony that breaks the demo shows up even when nobody has pushed.
+on:
+  push:
+    branches: [master]
+  pull_request:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prod:
+    name: ${{ matrix.combination }} (${{ matrix.runner == 'ubuntu-24.04-arm' && 'arm64' || 'x64' }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        combination:
+          - php8.4-openswoole
+          - php8.4-swoole
+          - php8.5-openswoole
+          - php8.5-swoole
+          - php8.6-openswoole
+          - php8.6-zts-openswoole
+    env:
+      COMPOSE: docker compose --env-file docker/env/${{ matrix.combination }}.env --profile prod
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the production image
+        run: $COMPOSE build prod
+
+      - name: Check the prod environment
+        run: |
+          PROD_APP_ENV=prod $COMPOSE up -d prod
+          bin/smoke-test
+          bin/check-task-worker "$COMPOSE logs prod"
+          $COMPOSE down
+
+      - name: Check the coroutines environment
+        run: |
+          PROD_APP_ENV=coroutines $COMPOSE up -d prod
+          bin/smoke-test
+          bin/check-task-worker "$COMPOSE logs prod"
+          $COMPOSE down
+
+      - name: Server output
+        if: failure()
+        run: $COMPOSE logs prod
+
+  dev:
+    name: dev container, ${{ matrix.combination }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # the combination composer.lock is resolved for, and one it is not
+        combination: [php8.4-openswoole, php8.5-swoole]
+    env:
+      COMPOSE: docker compose --env-file docker/env/${{ matrix.combination }}.env
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start the development container
+        run: |
+          $COMPOSE build app
+          # the container runs as uid 1000, and writes to the mounted checkout
+          sudo chown -R 1000:1000 .
+          $COMPOSE up -d app
+
+      - name: Check the dev environment
+        run: |
+          bin/smoke-test
+          bin/check-task-worker "$COMPOSE logs app"
+
+      - name: Check that a change to the source restarts the server
+        run: |
+          # swoole:server:watch restarts the server when a file in src/ changes
+          sudo sed -i 's/random_int(0, 100)/random_int(1000, 1000)/' src/Controller/HomeController.php
+          for attempt in $(seq 1 30); do
+            curl -fs http://localhost:9501/ | grep -q '<strong>1000</strong>' && exit 0
+            sleep 1
+          done
+          echo 'The server still runs the old code.' >&2
+          exit 1
+
+      - name: Server output
+        if: failure()
+        run: $COMPOSE logs app

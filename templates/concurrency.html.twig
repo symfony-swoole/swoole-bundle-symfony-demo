@@ -1,0 +1,67 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Concurrency - {{ parent() }}{% endblock %}
+
+{% block body %}
+    <h1>Concurrency</h1>
+    <p class="lead">Six requests to <code>/sleep?ms=1000</code>, sent at the same moment.</p>
+
+    <p>
+        Each request waits for one second - as a request waiting for a database or an HTTP API would. Without
+        coroutines a worker serves one request at a time, so with two workers the six take about three seconds,
+        two at a time. In the <code>coroutines</code> environment a single worker takes all six at once: while
+        one waits, the worker runs another, and they all finish after about one second.
+    </p>
+
+    <p><button id="run" type="button">Send six requests</button> <span id="total"></span></p>
+    <div id="timeline" class="timeline"></div>
+
+    <p>
+        The same from a terminal:
+    </p>
+    <pre>time (seq 6 | xargs -P6 -I{} curl -s 'http://localhost:9501/sleep?ms=1000' -o /dev/null)</pre>
+    <p>
+        A browser opens at most six connections to one server, which is why there are six.
+        More on how this works: <a href="https://github.com/symfony-swoole/swoole-bundle-symfony-demo/wiki/Coroutines">wiki</a>.
+    </p>
+{% endblock %}
+
+{% block javascripts %}
+<script>
+document.getElementById('run').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    const timeline = document.getElementById('timeline');
+    const total = document.getElementById('total');
+    button.disabled = true;
+    timeline.replaceChildren();
+    total.textContent = 'running…';
+
+    const sent = performance.now();
+    const results = await Promise.all([...Array(6).keys()].map(async (i) => {
+        const response = await fetch('{{ path('sleep') }}?ms=1000&i=' + i, {cache: 'no-store'});
+        return {...await response.json(), received: performance.now()};
+    }));
+    const elapsed = (performance.now() - sent) / 1000;
+
+    const first = Math.min(...results.map((r) => r.started));
+    const scale = Math.max(elapsed, ...results.map((r) => r.finished - first));
+    results.forEach((r, i) => {
+        const row = document.createElement('div');
+        row.className = 'row';
+        const label = document.createElement('span');
+        label.textContent = `#${i + 1} worker ${r.worker}, pid ${r.pid}`;
+        const track = document.createElement('span');
+        track.className = 'track';
+        const bar = document.createElement('span');
+        bar.className = 'bar';
+        bar.style.left = ((r.started - first) / scale * 100) + '%';
+        bar.style.width = ((r.finished - r.started) / scale * 100) + '%';
+        track.append(bar);
+        row.append(label, track);
+        timeline.append(row);
+    });
+    total.textContent = `all six answered in ${elapsed.toFixed(2)} s`;
+    button.disabled = false;
+});
+</script>
+{% endblock %}

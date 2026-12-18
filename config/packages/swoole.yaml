@@ -1,0 +1,83 @@
+# yaml-language-server: $schema=../schema.json
+# swoole-bundle's configuration. Every option is described in
+# https://github.com/symfony-swoole/swoole-bundle/blob/develop/docs/configuration-reference.md
+
+parameters:
+    env(HOST): 0.0.0.0
+    env(PORT): '9501'
+    # Comma separated. The default lets you open the demo from your own machine through Docker's port mapping.
+    env(TRUSTED_HOSTS): 'localhost,127.0.0.1'
+    env(TRUSTED_PROXIES): '127.0.0.1'
+    # Kept small on purpose, so that the concurrency demo shows what a busy worker means. A real
+    # application usually runs one worker per CPU core ("auto").
+    env(WORKER_COUNT): '2'
+    env(TASK_WORKER_COUNT): '1'
+
+swoole:
+    http_server:
+        host: '%env(HOST)%'
+        port: '%env(int:PORT)%'
+        # process: a manager process forks the workers and restarts any that dies (the default).
+        running_mode: process
+        trusted_hosts: '%env(TRUSTED_HOSTS)%'
+        trusted_proxies: '%env(TRUSTED_PROXIES)%'
+        # serves public/ (the stylesheet, favicon) without going through Symfony
+        static: advanced
+        # a liveness endpoint on a port of its own, answered by a dedicated process: http://localhost:9300/healthz
+        healthcheck: true
+        services:
+            # one line per request in the server's output, in Apache's common log format
+            access_log:
+                enabled: true
+                # registers monolog.formatter.line.swoole.access_log, which monolog.yaml uses
+                register_monolog_formatter_service: true
+        settings:
+            worker_count: '%env(int:WORKER_COUNT)%'
+            # Swoole's own log, to the container's output
+            log_file: /proc/self/fd/2
+    task_worker:
+        settings:
+            # task workers run the messages sent to the swoole://task Messenger transport
+            worker_count: '%env(int:TASK_WORKER_COUNT)%'
+    platform:
+        logging:
+            # puts the worker (web-0, task-0...) and the coroutine on every log line
+            worker_context: true
+    # Sessions in a Swoole Table: shared memory every worker reads, created before the workers are forked.
+    # framework.yaml points Symfony's session at it. Sessions are lost when the server stops.
+    session:
+        max_data_bytes: 4096
+        max_active_sessions: 1024
+
+when@dev:
+    swoole:
+        http_server:
+            # the API server reloads, inspects and stops the server: http://localhost:9200/api/server
+            # Never expose it on a network you do not trust.
+            api:
+                enabled: true
+                host: 0.0.0.0
+                port: 9200
+
+# The "coroutines" environment is "prod" with coroutines on: every request runs in a coroutine of its own, so
+# one worker serves many requests at once while they wait for I/O. EXPERIMENTAL in swoole-bundle - read
+# https://github.com/symfony-swoole/swoole-bundle-symfony-demo/wiki/Coroutines before you use it.
+when@coroutines:
+    parameters:
+        # one worker is enough: it is never blocked by a request that waits
+        env(WORKER_COUNT): '1'
+    swoole:
+        http_server:
+            # Symfony's error pages. With coroutines on, swoole-bundle needs this handler (v0.37.0 fails to boot
+            # with the default one - see the wiki's "Known issues").
+            exception_handler:
+                type: symfony
+        platform:
+            coroutines:
+                enabled: true
+                max_coroutines: 1000
+                max_concurrency: 200
+                # Services that keep state of their own between method calls. Each coroutine gets an instance
+                # of its own, so two requests running at once never see each other's state.
+                stateful_services:
+                    - App\Service\Greeter

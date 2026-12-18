@@ -1,0 +1,19 @@
+#!/bin/sh
+# Sends a message to the task workers through /messenger and waits for the server's output to show it handled.
+#
+#   bin/check-task-worker "docker compose logs app"
+set -eu
+
+logs="$1"
+url="${2:-http://localhost:9501}"
+
+number="$(curl -fs "$url/messenger" | sed -n 's|.*Lucky number <strong>\([0-9]*\)</strong>.*|\1|p')"
+for attempt in $(seq 1 10); do
+    if $logs 2>&1 | grep -q "Your lucky number is $number\."; then
+        echo "  ok    a task worker handled lucky number $number"
+        exit 0
+    fi
+    sleep 1
+done
+echo "  FAIL  no task worker handled lucky number $number" >&2
+exit 1
