@@ -219,29 +219,34 @@
         },
         {
             "name": "lisachenko/z-engine",
-            "version": "8.4.x-dev",
+            "version": "8.6.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/lisachenko/z-engine.git",
-                "reference": "5c4bdc4923149ae30f319f8fdb0d6807a9608fb5"
+                "reference": "56ccec8674e023efde8d49c5516bb99ae306035b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/lisachenko/z-engine/zipball/5c4bdc4923149ae30f319f8fdb0d6807a9608fb5",
-                "reference": "5c4bdc4923149ae30f319f8fdb0d6807a9608fb5",
+                "url": "https://api.github.com/repos/lisachenko/z-engine/zipball/56ccec8674e023efde8d49c5516bb99ae306035b",
+                "reference": "56ccec8674e023efde8d49c5516bb99ae306035b",
                 "shasum": ""
             },
             "require": {
                 "ext-ffi": "*",
-                "php": "~8.4.0"
+                "php": "~8.6.0"
             },
             "require-dev": {
                 "friendsofphp/php-cs-fixer": "^3.75",
-                "phpstan/phpstan": "^2.4",
+                "phpstan/phpstan": "^2.1",
                 "phpstan/phpstan-phpunit": "^2.0",
-                "phpunit/phpunit": "^12.2"
+                "phpunit/phpunit": "^12.2 || ^13.0"
             },
             "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-master": "8.6.x-dev"
+                }
+            },
             "autoload": {
                 "files": [
                     "bootstrap.php"
@@ -271,7 +276,7 @@
             ],
             "support": {
                 "issues": "https://github.com/lisachenko/z-engine/issues",
-                "source": "https://github.com/lisachenko/z-engine/tree/8.4"
+                "source": "https://github.com/lisachenko/z-engine/tree/8.6.1"
             },
             "funding": [
                 {
@@ -279,7 +284,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-12T15:44:26+00:00"
+            "time": "2026-11-21T15:34:27+00:00"
         },
         {
             "name": "monolog/monolog",
@@ -4355,9 +4360,7 @@
     "packages-dev": [],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {
-        "lisachenko/z-engine": 20
-    },
+    "stability-flags": {},
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
