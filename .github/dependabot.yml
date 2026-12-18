@@ -7,6 +7,11 @@ updates:
     groups:
       symfony:
         patterns: ['symfony/*']
+    # Resolved per PHP version and extension by docker/composer-install.sh: z-engine has a release line per PHP
+    # minor version, so a bump to the newest one breaks every older PHP.
+    ignore:
+      - dependency-name: lisachenko/z-engine
+      - dependency-name: upscale/*
   - package-ecosystem: github-actions
     directory: /
     schedule:
