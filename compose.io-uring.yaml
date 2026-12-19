@@ -1,0 +1,39 @@
+# The demo with the Swoole extension built with io_uring, applied on top of compose.yaml:
+#
+#   docker compose -f compose.yaml -f compose.io-uring.yaml up
+#   docker compose -f compose.yaml -f compose.io-uring.yaml --env-file docker/env/php8.5-swoole.env up
+#
+# Not the default, and read the wiki page "Performance settings" before you use it in production: in the
+# benchmark behind it, io_uring saved no CPU overall, and it needs the two container settings below.
+
+x-io-uring: &io-uring
+    # Docker's default seccomp profile blocks the io_uring system calls. Swoole then stops with a fatal error in
+    # every worker; OpenSwoole falls back to its thread pool without a word. A custom seccomp profile that adds
+    # io_uring_setup, io_uring_enter and io_uring_register to Docker's default is the narrower choice.
+    security_opt:
+        - seccomp=unconfined
+    # Each ring pins memory against the locked-memory limit, and Swoole treats a ring it cannot create as fatal.
+    # swoole-bundle's own test containers run with this, since several servers at once outgrow Docker's default.
+    ulimits:
+        memlock: -1
+
+services:
+    app:
+        <<: *io-uring
+        build:
+            args:
+                SWOOLE_IO_URING: "1"
+        image: swoole-bundle-symfony-demo:${COMBINATION:-php8.4-openswoole}-io-uring-dev
+
+    prod:
+        <<: *io-uring
+        build:
+            args:
+                SWOOLE_IO_URING: "1"
+        image: swoole-bundle-symfony-demo:${COMBINATION:-php8.4-openswoole}-io-uring
+
+volumes:
+    vendor:
+        name: swoole-bundle-symfony-demo-vendor-${COMBINATION:-php8.4-openswoole}-io-uring
+    var:
+        name: swoole-bundle-symfony-demo-var-${COMBINATION:-php8.4-openswoole}-io-uring

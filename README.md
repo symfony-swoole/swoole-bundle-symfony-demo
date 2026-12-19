@@ -72,7 +72,9 @@ PROD_APP_ENV=coroutines docker compose --profile prod up --build prod
 ```
 
 The production image has its dependencies and warmed cache baked in, runs no Composer at start and mounts
-nothing. [Building your own image](../../wiki/Building-your-own-image) explains its Dockerfile.
+nothing. Every image runs with OPcache's tracing JIT on, which PHP 8.4 and later ship off; the page footer says
+whether it really runs. To build the extension with io_uring instead, add `-f compose.yaml -f compose.io-uring.yaml`
+to the command, and read [Performance settings](../../wiki/Performance-settings) first. [Building your own image](../../wiki/Building-your-own-image) explains its Dockerfile.
 
 ## Documentation
 
@@ -85,6 +87,7 @@ The [wiki](../../wiki) explains what the demo does and why:
 - [Task workers and Messenger](../../wiki/Task-workers-and-Messenger)
 - [Server features](../../wiki/Server-features) - health check, API server, access logs, sessions, static files
 - [Building your own image](../../wiki/Building-your-own-image)
+- [Performance settings](../../wiki/Performance-settings) - the JIT, which the demo turns on, and io_uring, which it can build with
 - [Known issues](../../wiki/Known-issues) - workarounds this demo carries for swoole-bundle v0.37.0
 
 The bundle's own documentation is in [its repository](https://github.com/symfony-swoole/swoole-bundle#readme).
