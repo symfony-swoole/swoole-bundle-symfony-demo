@@ -88,7 +88,7 @@ The [wiki](../../wiki) explains what the demo does and why:
 - [Server features](../../wiki/Server-features) - health check, API server, access logs, sessions, static files
 - [Building your own image](../../wiki/Building-your-own-image)
 - [Performance settings](../../wiki/Performance-settings) - the JIT, which the demo turns on, and io_uring, which it can build with
-- [Known issues](../../wiki/Known-issues) - workarounds this demo carries for swoole-bundle v0.37.0
+- [Known issues](../../wiki/Known-issues) - workarounds this demo still carries for swoole-bundle v0.37.1, and what v0.37.1 fixed
 
 The bundle's own documentation is in [its repository](https://github.com/symfony-swoole/swoole-bundle#readme).
 

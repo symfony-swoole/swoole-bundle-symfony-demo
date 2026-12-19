@@ -67,11 +67,6 @@ when@coroutines:
         # one worker is enough: it is never blocked by a request that waits
         env(WORKER_COUNT): '1'
     swoole:
-        http_server:
-            # Symfony's error pages. With coroutines on, swoole-bundle needs this handler (v0.37.0 fails to boot
-            # with the default one - see the wiki's "Known issues").
-            exception_handler:
-                type: symfony
         platform:
             coroutines:
                 enabled: true
