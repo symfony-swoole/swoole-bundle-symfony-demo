@@ -90,11 +90,11 @@ USER app:app
 COPY --chown=app:app composer.json composer.lock symfony.lock ./
 RUN composer-install --no-dev --no-scripts --no-autoloader --prefer-dist --no-progress
 COPY --chown=app:app . ./
-# The cache is warmed without the JIT. A one-off command gains nothing from it, and on PHP 8.6 on arm64 the tracing
-# JIT with the limits in docker/php.ini (exit counters 65536, root traces 4096) segfaults in the coroutines warmup:
-# Symfony's PhpDumper compiles over 2,000 traces, and one of them reads a garbage zval. It needs files that OPcache
-# does not cache yet, as the ones composer has just written are for 2 seconds (opcache.file_update_protection). This
-# is a PHP bug, not yet reported upstream; the server, which runs with the JIT, does not dump the container.
+# The cache is warmed without the JIT, which a one-off command gains nothing from. On arm64 the tracing JIT of PHP
+# 8.4 to 8.6 can link a guard to the wrong side trace once its code spans more than 1 MB: when it links a side trace,
+# it rewrites every branch whose offset matches the exit's in its low bits, and so also a branch to a label a
+# multiple of 2 MB away. With docker/php.ini's limits, dumping the coroutines container compiles enough code for
+# that, and on PHP 8.6.1 the warmup crashed with signal 11. No PHP release fixes it yet (December 2026).
 RUN composer dump-autoload --no-dev --classmap-authoritative && \
     composer dump-env prod && \
     APP_ENV=prod php -d opcache.jit=disable bin/console cache:warmup && \
