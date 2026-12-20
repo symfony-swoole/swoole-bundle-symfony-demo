@@ -2,7 +2,7 @@
 
 # One Dockerfile for every supported combination of PHP and Swoole/OpenSwoole. Pick one with build args:
 #
-#   PHP_TAG           the official php image tag: 8.4-cli-alpine3.23, 8.5-cli-alpine3.23, 8.6-nts-alpine3.25,
+#   PHP_TAG           the official php image tag: 8.4-cli-alpine3.25, 8.5-cli-alpine3.25, 8.6-nts-alpine3.25,
 #                     8.6-zts-alpine3.25 (the php:8.6 images are ZTS unless the tag says "nts")
 #   SWOOLE_EXTENSION  openswoole or swoole (Swoole does not support PHP 8.6 yet)
 #   SWOOLE_VERSION    a git tag of openswoole/ext-openswoole or swoole/swoole-src
@@ -12,7 +12,7 @@
 # compose.yaml sets them from PHP_TAG, SWOOLE_EXTENSION and SWOOLE_VERSION in your shell or in .env.local -
 # see the wiki page "Running the demo" for the list of combinations.
 
-ARG PHP_TAG="8.4-cli-alpine3.23"
+ARG PHP_TAG="8.4-cli-alpine3.25"
 ARG COMPOSER_TAG="2.9.5"
 ARG PIE_TAG="1.6.4-bin"
 
@@ -90,11 +90,12 @@ USER app:app
 COPY --chown=app:app composer.json composer.lock symfony.lock ./
 RUN composer-install --no-dev --no-scripts --no-autoloader --prefer-dist --no-progress
 COPY --chown=app:app . ./
-# The cache is warmed without the JIT. A one-off command gains nothing from it, and on PHP 8.6 on arm64 the tracing
-# JIT with the limits in docker/php.ini (exit counters 65536, root traces 4096) segfaults in the coroutines warmup:
-# Symfony's PhpDumper compiles over 2,000 traces, and one of them reads a garbage zval. It needs files that OPcache
-# does not cache yet, as the ones composer has just written are for 2 seconds (opcache.file_update_protection). This
-# is a PHP bug, not yet reported upstream; the server, which runs with the JIT, does not dump the container.
+# The cache is warmed without the JIT, which a one-off command gains nothing from. On arm64 the tracing JIT of PHP
+# 8.4 to 8.6 can link a guard to the wrong side trace once its code spans more than 1 MB: when it links a side trace,
+# it rewrites every branch whose offset matches the exit's in its low bits, and so also a branch to a label a
+# multiple of 2 MB away. With docker/php.ini's limits, dumping the coroutines container compiles enough code for
+# that, and on PHP 8.6.1 the warmup crashed with signal 11. No PHP release fixes it yet (December 2026):
+# php/php-src#26393.
 RUN composer dump-autoload --no-dev --classmap-authoritative && \
     composer dump-env prod && \
     APP_ENV=prod php -d opcache.jit=disable bin/console cache:warmup && \

@@ -6,7 +6,7 @@
 # docker/env lists every supported combination; the wiki page "Running the demo" explains them.
 
 x-build-args: &build-args
-    PHP_TAG: ${PHP_TAG:-8.4-cli-alpine3.23}
+    PHP_TAG: ${PHP_TAG:-8.4-cli-alpine3.25}
     SWOOLE_EXTENSION: ${SWOOLE_EXTENSION:-openswoole}
     SWOOLE_VERSION: ${SWOOLE_VERSION:-v26.11.1}
 
