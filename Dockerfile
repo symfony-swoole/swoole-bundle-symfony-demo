@@ -94,7 +94,8 @@ COPY --chown=app:app . ./
 # 8.4 to 8.6 can link a guard to the wrong side trace once its code spans more than 1 MB: when it links a side trace,
 # it rewrites every branch whose offset matches the exit's in its low bits, and so also a branch to a label a
 # multiple of 2 MB away. With docker/php.ini's limits, dumping the coroutines container compiles enough code for
-# that, and on PHP 8.6.1 the warmup crashed with signal 11. No PHP release fixes it yet (December 2026).
+# that, and on PHP 8.6.1 the warmup crashed with signal 11. No PHP release fixes it yet (December 2026):
+# php/php-src#26393.
 RUN composer dump-autoload --no-dev --classmap-authoritative && \
     composer dump-env prod && \
     APP_ENV=prod php -d opcache.jit=disable bin/console cache:warmup && \
