@@ -2,7 +2,7 @@
 
 # One Dockerfile for every supported combination of PHP and Swoole/OpenSwoole. Pick one with build args:
 #
-#   PHP_TAG           the official php image tag: 8.4-cli-alpine3.23, 8.5-cli-alpine3.23, 8.6-nts-alpine3.25,
+#   PHP_TAG           the official php image tag: 8.4-cli-alpine3.25, 8.5-cli-alpine3.25, 8.6-nts-alpine3.25,
 #                     8.6-zts-alpine3.25 (the php:8.6 images are ZTS unless the tag says "nts")
 #   SWOOLE_EXTENSION  openswoole or swoole (Swoole does not support PHP 8.6 yet)
 #   SWOOLE_VERSION    a git tag of openswoole/ext-openswoole or swoole/swoole-src
@@ -12,7 +12,7 @@
 # compose.yaml sets them from PHP_TAG, SWOOLE_EXTENSION and SWOOLE_VERSION in your shell or in .env.local -
 # see the wiki page "Running the demo" for the list of combinations.
 
-ARG PHP_TAG="8.4-cli-alpine3.23"
+ARG PHP_TAG="8.4-cli-alpine3.25"
 ARG COMPOSER_TAG="2.9.5"
 ARG PIE_TAG="1.6.4-bin"
 
