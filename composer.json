@@ -9,7 +9,11 @@
     "php": "^8.4",
     "ext-ctype": "*",
     "ext-iconv": "*",
+    "doctrine/doctrine-bundle": "^3.4",
+    "doctrine/doctrine-migrations-bundle": "^4.0",
+    "doctrine/orm": "^3.8",
     "lisachenko/z-engine": "8.4.x-dev || 8.5.x-dev || 8.6.x-dev",
+    "swoole-bundle/resetter-bundle": "^2.3",
     "swoole-bundle/swoole-bundle": "^0.37.1",
     "symfony/console": "8.2.*",
     "symfony/dotenv": "8.2.*",
@@ -71,7 +75,8 @@
   "extra": {
     "symfony": {
       "allow-contrib": false,
-      "require": "8.2.*"
+      "require": "8.2.*",
+      "docker": false
     }
   }
 }

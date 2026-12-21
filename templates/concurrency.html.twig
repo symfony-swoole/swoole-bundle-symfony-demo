@@ -24,6 +24,19 @@
         A browser opens at most six connections to one server, which is why there are six.
         More on how this works: <a href="https://github.com/symfony-swoole/swoole-bundle-symfony-demo/wiki/Coroutines">wiki</a>.
     </p>
+
+    {{ include('_coroutines.html.twig', {
+        off: 'Six one-second requests take about 3 s: two workers serve two at a time.',
+        on: 'Six one-second requests take about 1 s: one worker serves all six at once.',
+    }) }}
+
+    {{ include('_wrk.html.twig', {benchmarks: [
+        {
+            path: '/sleep?ms=100',
+            connections: 100,
+            about: 'Requests that wait 100 ms, 100 at a time. Without coroutines each worker serves ten of them a second: about 20 requests a second for two workers, however many connections wrk opens. With coroutines one worker serves up to 200 at once (max_concurrency in config/packages/swoole.yaml): about 1,000 requests a second with 100 connections.',
+        },
+    ]}) }}
 {% endblock %}
 
 {% block javascripts %}

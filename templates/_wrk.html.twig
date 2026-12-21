@@ -1,0 +1,33 @@
+{#
+    wrk commands to benchmark the endpoints of a page.
+    benchmarks: a list of {path, connections, about}; "about" says what the numbers measure and what to expect.
+#}
+<h2 id="benchmark">Benchmark it</h2>
+{% if runtime.Environment == 'dev' %}
+    <p class="callout">
+        This server runs the <code>dev</code> environment: debug mode, with the source checked for changes. Numbers
+        from it say little. Benchmark the production image, with coroutines off or on:
+        <code>docker compose --profile prod up --build prod</code>.
+    </p>
+{% endif %}
+<p>
+    <a href="https://github.com/wg/wrk">wrk</a> sends as many requests as it can over a number of connections
+    (<code>-c</code>) and reports the requests per second and the latency. The first command runs it in a container
+    next to the server, without installing anything. On macOS and Windows it is also the one to trust: there,
+    Docker's port forwarding can limit the second command more than the server does.
+</p>
+{% for benchmark in benchmarks %}
+    <p>{{ benchmark.about }}</p>
+    <pre>docker compose run --rm wrk -t2 -c{{ benchmark.connections }} -d10s --timeout 10s 'http://demo:9501{{ benchmark.path }}'
+# or, with wrk installed on your machine
+wrk -t2 -c{{ benchmark.connections }} -d10s --timeout 10s 'http://localhost:9501{{ benchmark.path }}'</pre>
+{% endfor %}
+<p>
+    <code>--timeout 10s</code> keeps wrk from counting a slow answer as an error: by default it gives up after two
+    seconds. When wrk stops, the server still answers the requests it has queued, so give it a few seconds before
+    the next run.
+</p>
+<p>
+    Run each command with coroutines off and on, and compare. A benchmark is meaningful on the machine that runs
+    it: these numbers say what this demo does on yours, not what your application will do in production.
+</p>

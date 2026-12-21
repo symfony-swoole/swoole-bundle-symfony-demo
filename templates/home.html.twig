@@ -30,6 +30,11 @@
             what happens to a service with state when one worker serves many requests at once.
         </li>
         <li>
+            <a href="{{ path('doctrine') }}">Doctrine</a>:
+            Doctrine ORM and MySQL in a worker that lives for many requests, connections the database closed, and
+            queries that run at the same time with coroutines.
+        </li>
+        <li>
             <a href="{{ path('messenger') }}">Task workers</a>:
             a Symfony Messenger message handled in a task worker, after the response has been sent.
         </li>
@@ -46,4 +51,39 @@
             server's settings and metrics. <code>PATCH</code> reloads the workers, <code>DELETE</code> stops the server.
         </li>
     </ul>
+
+    <h2>Coroutines off and on</h2>
+    <p>
+        Three pages show something else with coroutines on. Run the demo both ways and compare:
+    </p>
+    <table class="results modes">
+        <thead><tr><th>Page</th><th>Coroutines off</th><th>Coroutines on</th></tr></thead>
+        <tbody>
+            <tr>
+                <td><a href="{{ path('concurrency') }}">Concurrency</a></td>
+                <td>Six one-second requests take about 3 s on two workers.</td>
+                <td>They take about 1 s on one worker.</td>
+            </tr>
+            <tr>
+                <td><a href="{{ path('stateful') }}">Stateful services</a></td>
+                <td>Both greeters answer every name right.</td>
+                <td>UnsafeGreeter mixes the names up.</td>
+            </tr>
+            <tr>
+                <td><a href="{{ path('doctrine') }}">Doctrine</a></td>
+                <td>Six one-second queries take about 3 s, on two connections.</td>
+                <td>They take about 1 s, on six connections of one worker.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    {{ include('_coroutines.html.twig') }}
+
+    {{ include('_wrk.html.twig', {benchmarks: [
+        {
+            path: '/',
+            connections: 50,
+            about: 'This page waits for nothing, so the numbers are what PHP, Symfony and Twig cost per request. Coroutines do not make such a page faster.',
+        },
+    ]}) }}
 {% endblock %}

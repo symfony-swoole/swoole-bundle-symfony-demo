@@ -14,6 +14,7 @@ What you can try in it:
 | [`/`](http://localhost:9501/) | Which PHP, extension and worker served you, and how many requests that worker has served. |
 | [`/concurrency`](http://localhost:9501/concurrency) | Six requests that wait one second each, sent at once: three seconds on two workers, one second with coroutines. |
 | [`/stateful`](http://localhost:9501/stateful) | Why a service with state needs to be declared when one worker serves many requests at once. |
+| [`/doctrine`](http://localhost:9501/doctrine) | Doctrine ORM and MySQL in a long-running worker: connections the database closed, opened again by the [resetter bundle](https://github.com/symfony-swoole/resetter-bundle), and queries that run at the same time with coroutines. |
 | [`/messenger`](http://localhost:9501/messenger) | A Symfony Messenger message handled by a task worker after the response was sent. |
 | [`/session`](http://localhost:9501/session) | Sessions in shared memory, read by every worker. |
 | [`:9300/healthz`](http://localhost:9300/healthz) | A liveness endpoint that answers even while every worker is busy. |
@@ -33,6 +34,10 @@ docker compose up
 The first start compiles the Swoole extension and installs the dependencies, which takes a few minutes. Then
 open <http://localhost:9501>. Edit anything in `src/` or `config/` and the server restarts by itself.
 
+`docker compose up` also starts MySQL 8.4 for the `/doctrine` page, and the server waits until MySQL answers. The
+container brings the schema up to date with Doctrine Migrations each time it starts. Set `DATABASE_URL` to use
+another database.
+
 ### Another PHP version or extension
 
 Each supported combination has an env file in [`docker/env`](docker/env):
@@ -51,18 +56,28 @@ docker compose --env-file docker/env/php8.5-swoole.env up
 Each combination gets its own image and its own `vendor/` and `var/` volumes, so switching back and forth is
 fast. CI checks every one of them on x64 and arm64.
 
-### Coroutines
+### Coroutines off and on
 
 The `coroutines` environment runs every request in a coroutine of its own, so a single worker serves many
-requests at once while they wait for I/O:
+requests at once while they wait for I/O. Coroutines are **experimental** in swoole-bundle - read the
+[Coroutines](../../wiki/Coroutines) wiki page first.
 
-```bash
-APP_ENV=coroutines docker compose up
-```
+Three pages show something else with coroutines on. Run the demo both ways and compare:
 
-Then try [`/concurrency`](http://localhost:9501/concurrency) and [`/stateful`](http://localhost:9501/stateful)
-again. Coroutines are **experimental** in swoole-bundle - read the [Coroutines](../../wiki/Coroutines) wiki page
-first.
+| Page | Coroutines off | Coroutines on |
+| --- | --- | --- |
+| [`/concurrency`](http://localhost:9501/concurrency) | Six one-second requests take about 3 s on two workers. | They take about 1 s on one worker. |
+| [`/stateful`](http://localhost:9501/stateful) | Both greeters answer every name right. | `UnsafeGreeter` mixes the names up. |
+| [`/doctrine`](http://localhost:9501/doctrine) | Six one-second queries take about 3 s, on two connections. | They take about 1 s, on six connections of one worker. |
+
+| | Coroutines off | Coroutines on |
+| --- | --- | --- |
+| Dev container | `docker compose up` | `APP_ENV=coroutines docker compose up` |
+| Production image | `docker compose --profile prod up --build prod` | `PROD_APP_ENV=coroutines docker compose --profile prod up --build prod` |
+
+Stop the running server before you start the other one: both listen on port 9501. The `coroutines` environment is
+`prod` with coroutines on, and runs one worker where `prod` and `dev` run two. Each of these pages says which mode
+served it and how to switch.
 
 ### Production image
 
@@ -76,6 +91,29 @@ nothing. Every image runs with OPcache's tracing JIT on, which PHP 8.4 and later
 whether it really runs. To build the extension with io_uring instead, add `-f compose.yaml -f compose.io-uring.yaml`
 to the command, and read [Performance settings](../../wiki/Performance-settings) first. [Building your own image](../../wiki/Building-your-own-image) explains its Dockerfile.
 
+## Benchmarking
+
+The home page, `/concurrency` and `/doctrine` show [wrk](https://github.com/wg/wrk) commands that fit them. `compose.yaml`
+has a `wrk` service that runs it next to the server, without installing anything. On macOS and Windows, use it rather
+than a wrk on your machine: there, Docker's port forwarding can limit the numbers more than the server does.
+
+```bash
+docker compose --profile prod up --build prod
+docker compose run --rm wrk -t2 -c100 -d10s --timeout 10s 'http://demo:9501/sleep?ms=100'
+```
+
+Benchmark the production image, with coroutines off and then on; the `dev` environment runs in debug mode. What to
+expect, on any machine:
+
+| Endpoint | Coroutines off (2 workers) | Coroutines on (1 worker) |
+| --- | --- | --- |
+| `/sleep?ms=100`, 100 connections | About 20 requests a second: each worker serves ten 100 ms requests a second. | About 1,000: one worker serves up to 200 at once. |
+| `/doctrine/sleep?ms=100`, 100 connections | About 20: each worker runs one 100 ms query at a time. | About 200: one worker runs a query on each of its 20 connections. |
+| `/doctrine/visits`, `/`, 50 connections | What PHP, Symfony and Doctrine cost per request on your machine. | Less: coroutines do not make a request that waits for nothing faster, and this runs one worker. |
+
+`--timeout 10s` keeps wrk from counting a slow answer as an error. When wrk stops, the server still answers the
+requests it has queued, so give it a few seconds before the next run.
+
 ## Documentation
 
 The [wiki](../../wiki) explains what the demo does and why:
@@ -86,6 +124,7 @@ The [wiki](../../wiki) explains what the demo does and why:
 - [Coroutines](../../wiki/Coroutines) - stateful services, z-engine, limits
 - [Task workers and Messenger](../../wiki/Task-workers-and-Messenger)
 - [Server features](../../wiki/Server-features) - health check, API server, access logs, sessions, static files
+- [Doctrine with swoole-bundle](https://github.com/symfony-swoole/swoole-bundle/blob/develop/docs/swoole-doctrine.md) - in the bundle's documentation: what the bundle and the resetter bundle do, with and without coroutines
 - [Building your own image](../../wiki/Building-your-own-image)
 - [Performance settings](../../wiki/Performance-settings) - the JIT, which the demo turns on, and io_uring, which it can build with
 - [Known issues](../../wiki/Known-issues) - workarounds this demo still carries for swoole-bundle v0.37.1, and what v0.37.1 fixed
@@ -95,11 +134,15 @@ The bundle's own documentation is in [its repository](https://github.com/symfony
 ## Checking it works
 
 [`bin/smoke-test`](bin/smoke-test) checks a running server over HTTP - every page, the shared session, and that
-the concurrency and stateful-service demos behave the way the environment promises. It needs only `curl`:
+the concurrency, stateful-service and Doctrine demos behave the way the environment promises. It needs only `curl`:
 
 ```bash
 bin/smoke-test
 ```
+
+[`bin/check-reconnect`](bin/check-reconnect) waits until MySQL has closed the server's idle connections, about 35
+seconds, and checks that the next queries run on new connections. CI runs both on every combination, with coroutines
+off and on.
 
 ## Contributing
 

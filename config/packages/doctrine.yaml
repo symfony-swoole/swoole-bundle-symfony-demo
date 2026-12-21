@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=../schema.json
+parameters:
+    # The MySQL container of compose.yaml. Set DATABASE_URL to use another database.
+    env(DATABASE_URL): 'mysql://demo:demo@db:3306/demo?serverVersion=8.4&charset=utf8mb4'
+
+doctrine:
+    dbal:
+        url: '%env(resolve:DATABASE_URL)%'
+        profiling_collect_backtrace: '%kernel.debug%'
+    orm:
+        validate_xml_mapping: true
+        naming_strategy: doctrine.orm.naming_strategy.underscore
+        auto_mapping: true
+        mappings:
+            App:
+                dir: '%kernel.project_dir%/src/Entity'
+                prefix: 'App\Entity'
+        # Off because of swoole-bundle v0.37.1 with coroutines: once an entity manager exists, this argument resolver
+        # takes one from the pool for every class-typed controller argument, such as App\Service\Runtime, and
+        # the request keeps it until it ends. Every request then counts against the pool's limit
+        # (doctrine_processor_config in swoole.yaml), whether it uses Doctrine or not. The demo maps no entity from
+        # a route, so it does not need the resolver.
+        controller_resolver:
+            enabled: false
+
+when@test:
+    doctrine:
+        dbal:
+            # "TEST_TOKEN" is typically set by ParaTest
+            dbname_suffix: '_test%env(default::TEST_TOKEN)%'
+
+when@prod: &prod
+    doctrine:
+        orm:
+            query_cache_driver:
+                pool: doctrine.system_cache_pool
+            result_cache_driver:
+                pool: doctrine.result_cache_pool
+
+    cache:
+        pools:
+            doctrine.result_cache_pool: null
+            doctrine.system_cache_pool:
+                adapter: cache.system
+
+when@coroutines: *prod

@@ -1,0 +1,39 @@
+{#
+    How to run the demo with coroutines off and on. The column of this server is marked.
+    off, on (optional): what the page shows in each case, one sentence each.
+#}
+{% set current = runtime.Coroutines %}
+<h2 id="coroutines">With and without coroutines</h2>
+<table class="results modes">
+    <thead>
+        <tr>
+            <th></th>
+            <th{% if current == 'off' %} class="current"{% endif %}>Coroutines off{% if current == 'off' %} (this server){% endif %}</th>
+            <th{% if current == 'on' %} class="current"{% endif %}>Coroutines on{% if current == 'on' %} (this server){% endif %}</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% if off is defined and on is defined %}
+            <tr>
+                <th>What you see</th>
+                <td{% if current == 'off' %} class="current"{% endif %}>{{ off }}</td>
+                <td{% if current == 'on' %} class="current"{% endif %}>{{ on }}</td>
+            </tr>
+        {% endif %}
+        <tr>
+            <th>Dev container</th>
+            <td{% if current == 'off' %} class="current"{% endif %}><code>docker compose up</code></td>
+            <td{% if current == 'on' %} class="current"{% endif %}><code>APP_ENV=coroutines docker compose up</code></td>
+        </tr>
+        <tr>
+            <th>Production image</th>
+            <td{% if current == 'off' %} class="current"{% endif %}><code>docker compose --profile prod up --build prod</code></td>
+            <td{% if current == 'on' %} class="current"{% endif %}><code>PROD_APP_ENV=coroutines docker compose --profile prod up --build prod</code></td>
+        </tr>
+    </tbody>
+</table>
+<p>
+    Stop the running server first, with Ctrl+C or <code>docker compose down</code>: both listen on port 9501.
+    The <code>coroutines</code> environment is <code>prod</code> with coroutines on, and runs one worker where
+    <code>prod</code> and <code>dev</code> run two.
+</p>

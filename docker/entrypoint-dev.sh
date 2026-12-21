@@ -12,4 +12,7 @@ composer-install --no-progress --no-scripts
 # otherwise go on using a container compiled from an older configuration.
 rm -rf var/cache/*
 
+# the schema of the /doctrine page, in the MySQL container of compose.yaml
+bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
+
 exec "$@"

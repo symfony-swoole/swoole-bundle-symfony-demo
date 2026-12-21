@@ -1,0 +1,46 @@
+#!/bin/sh
+# Checks that the server survives MySQL closing its idle connections: the resetter bundle has to open them again.
+# Waits for MySQL's wait_timeout to pass, which is 30 seconds in compose.yaml.
+#
+#   bin/check-reconnect                          checks http://localhost:9501
+#   bin/check-reconnect http://localhost:8080
+set -eu
+
+curl() { command curl --max-time 30 "$@"; }
+
+url="${1:-http://localhost:9501}"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+# Six queries at once, so that every worker (or, with coroutines, six pooled connections) holds a connection.
+# Writes the connection of each answer to $tmp/$1, and fails unless all six answered.
+queries() {
+    for i in 1 2 3 4 5 6; do
+        curl -fs "$url/doctrine/sleep?ms=300&i=$i" > "$tmp/$1-$i.json" &
+    done
+    wait
+    cat "$tmp"/"$1"-*.json | grep -o '"connection":[0-9]*' > "$tmp/$1" || true
+    [ "$(wc -l < "$tmp/$1")" -eq 6 ]
+}
+
+if ! queries before; then
+    echo "  FAIL  /doctrine/sleep does not answer" >&2
+    exit 1
+fi
+timeout="$(curl -fs "$url/doctrine" | sed -n 's|.*<strong>\([0-9]*\)</strong> seconds in this demo.*|\1|p')"
+if [ -z "$timeout" ]; then
+    echo "  FAIL  /doctrine does not say MySQL's wait_timeout" >&2
+    exit 1
+fi
+printf 'Waiting %s seconds, until MySQL has closed the idle connections\n' "$((timeout + 5))"
+sleep "$((timeout + 5))"
+
+if ! queries after; then
+    echo "  FAIL  $((6 - $(wc -l < "$tmp/after"))) of 6 queries failed after MySQL closed the idle connections" >&2
+    exit 1
+fi
+if grep -qxF -f "$tmp/before" "$tmp/after"; then
+    echo "  FAIL  a connection MySQL should have closed was used again" >&2
+    exit 1
+fi
+echo "  ok    every query ran after MySQL closed the idle connections, on new connections"

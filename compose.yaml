@@ -21,8 +21,9 @@ services:
         image: swoole-bundle-symfony-demo:${COMBINATION:-php8.4-openswoole}-dev
         environment:
             APP_ENV: ${APP_ENV:-dev}
-            # Docker forwards the published ports from the host's address, not from 127.0.0.1
-            TRUSTED_HOSTS: ${TRUSTED_HOSTS:-localhost,127.0.0.1}
+            # Docker forwards the published ports from the host's address, not from 127.0.0.1. "demo" is the name
+            # the wrk service below reaches the server by.
+            TRUSTED_HOSTS: ${TRUSTED_HOSTS:-localhost,127.0.0.1,demo}
         volumes:
             - .:/app
             # vendor/ and var/ depend on the PHP version and the extension, so each combination keeps its own.
@@ -33,6 +34,13 @@ services:
             - ${HTTP_PORT:-9501}:9501
             - ${API_PORT:-9200}:9200
             - ${HEALTH_PORT:-9300}:9300
+        depends_on: &db
+            db:
+                condition: service_healthy
+        networks: &demo
+            default:
+                # the server's name for the wrk service, whether app or prod runs it
+                aliases: [demo]
 
     # Production: the image has its dependencies and a warmed cache baked in, and nothing is mounted.
     #   docker compose --profile prod up prod
@@ -50,9 +58,47 @@ services:
         ports:
             - ${HTTP_PORT:-9501}:9501
             - ${HEALTH_PORT:-9300}:9300
+        depends_on: *db
+        networks: *demo
+
+    # The database of the /doctrine page. Both app and prod start it and wait until it answers. Each of them
+    # migrates the schema when it starts.
+    db:
+        image: mysql:8.4
+        environment:
+            MYSQL_DATABASE: demo
+            MYSQL_USER: demo
+            MYSQL_PASSWORD: demo
+            MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+        # MySQL closes a connection that stays idle for wait_timeout seconds, 8 hours by default. 30 seconds lets
+        # you watch the resetter bundle open such a connection again: see the /doctrine page.
+        command: --wait-timeout=30
+        healthcheck:
+            # the official image starts a temporary server without networking first, so this waits for the real one
+            test: mysqladmin ping --host=127.0.0.1 --user=demo --password=demo --silent
+            interval: 2s
+            timeout: 5s
+            retries: 60
+            start_period: 60s
+        volumes:
+            - db:/var/lib/mysql
+
+    # wrk, an HTTP benchmarking tool, in Docker's network next to the server. On macOS and Windows, a wrk on the host
+    # goes through Docker's port forwarding, which can limit the numbers more than the server does:
+    #   docker compose run --rm wrk -t2 -c50 -d10s --timeout 10s http://demo:9501/
+    # The demo's pages show the commands that fit them.
+    wrk:
+        profiles: [bench]
+        build:
+            context: .
+            target: wrk
+        image: swoole-bundle-symfony-demo:wrk
 
 volumes:
     vendor:
         name: swoole-bundle-symfony-demo-vendor-${COMBINATION:-php8.4-openswoole}
     var:
         name: swoole-bundle-symfony-demo-var-${COMBINATION:-php8.4-openswoole}
+    # one database for every combination
+    db:
+        name: swoole-bundle-symfony-demo-db
