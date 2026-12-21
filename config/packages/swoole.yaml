@@ -5,8 +5,9 @@
 parameters:
     env(HOST): 0.0.0.0
     env(PORT): '9501'
-    # Comma separated. The default lets you open the demo from your own machine through Docker's port mapping.
-    env(TRUSTED_HOSTS): 'localhost,127.0.0.1'
+    # Comma separated. The default lets you open the demo from your own machine through Docker's port mapping, and
+    # the wrk service of compose.yaml reach it as "demo".
+    env(TRUSTED_HOSTS): 'localhost,127.0.0.1,demo'
     env(TRUSTED_PROXIES): '127.0.0.1'
     # Kept small on purpose, so that the concurrency demo shows what a busy worker means. A real
     # application usually runs one worker per CPU core ("auto").
@@ -76,3 +77,8 @@ when@coroutines:
                 # of its own, so two requests running at once never see each other's state.
                 stateful_services:
                     - App\Service\Greeter
+                # Each coroutine that uses Doctrine takes a connection and an entity manager of its own from a pool.
+                # A worker opens at most 20 connections; a coroutine that finds them all in use waits for one. The
+                # database limits the connections of every worker together: MySQL to 151 by default.
+                doctrine_processor_config:
+                    global_limit: 20

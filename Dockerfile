@@ -26,8 +26,10 @@ FROM php:${PHP_TAG} AS extensions
 RUN apk add --no-cache --virtual .build-deps $PHPIZE_DEPS linux-headers git unzip \
         libffi-dev icu-dev openssl-dev
 # ffi: lisachenko/z-engine needs it, and coroutines need z-engine. intl: Symfony's string and translation
-# components. pcntl: signal handling of swoole:server:watch. opcache is compiled in from PHP 8.5 on.
-RUN docker-php-ext-install -j"$(nproc)" ffi intl pcntl && \
+# components. pcntl: signal handling of swoole:server:watch. pdo_mysql: Doctrine; it talks to MySQL through PHP's
+# own streams, which the coroutine hooks of Swoole and OpenSwoole turn non-blocking. opcache is compiled in from
+# PHP 8.5 on.
+RUN docker-php-ext-install -j"$(nproc)" ffi intl pcntl pdo_mysql && \
     if ! php -m | grep -qi '^zend opcache$'; then docker-php-ext-install opcache; fi
 # inotify: lets Hot Module Reload see file changes without polling (Linux only)
 RUN --mount=type=bind,from=pie,source=/pie,target=/usr/local/bin/pie \
@@ -107,4 +109,10 @@ COPY --from=vendor --chown=app:app /app ./
 ENV APP_ENV="prod" \
     APP_DEBUG="0"
 EXPOSE 9501 9200 9300
+ENTRYPOINT ["docker/entrypoint-prod.sh"]
 CMD ["bin/console", "swoole:server:run"]
+
+# wrk, the HTTP benchmarking tool, for the "wrk" service of compose.yaml. It needs nothing from the stages above.
+FROM alpine:3.23 AS wrk
+RUN apk add --no-cache wrk
+ENTRYPOINT ["wrk"]

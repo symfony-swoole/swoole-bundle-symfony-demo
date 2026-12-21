@@ -1,6 +1,6 @@
 #!/bin/sh
-# Checks a running demo server over HTTP: every page answers, the session is shared, and the concurrency and
-# stateful-service demos behave the way the environment promises.
+# Checks a running demo server over HTTP: every page answers, the session is shared, and the concurrency,
+# stateful-service and Doctrine demos behave the way the environment promises.
 #
 #   bin/smoke-test                                   checks http://localhost:9501 and http://localhost:9300
 #   bin/smoke-test http://localhost:8080 http://localhost:8081/healthz
@@ -59,18 +59,23 @@ visits="$(curl -fs -c "$tmp/cookies" -b "$tmp/cookies" "$url/session" | sed -n '
 health="$(curl -s "$health_url" || true)"
 [ "$health" = '{"ok":true}' ] && pass 'the health endpoint is healthy' || fail "the health endpoint answered: $health"
 
-# Six requests that each sleep for one second, at once. The time they took is read from the server's own
-# clock - the earliest start to the latest finish - so it does not depend on the machine running this script.
+# The time requests took, read from the server's own clock - the earliest start to the latest finish - so it does
+# not depend on the machine running this script. Reads the JSON answers of /sleep and /doctrine/sleep.
+span() {
+    cat "$@" | awk -F'[:,}]' '{
+        for (i = 1; i < NF; i++) {
+            if ($i ~ /"started"/) { s = $(i + 1) + 0; if (min == "" || s < min) min = s }
+            if ($i ~ /"finished"/) { f = $(i + 1) + 0; if (f > max) max = f }
+        }
+    } END { printf "%.2f", max - min }'
+}
+
+# Six requests that each sleep for one second, at once.
 for i in 1 2 3 4 5 6; do
     curl -fs "$url/sleep?ms=1000&i=$i" > "$tmp/sleep-$i.json" &
 done
 wait
-span="$(cat "$tmp"/sleep-*.json | awk -F'[:,}]' '{
-    for (i = 1; i < NF; i++) {
-        if ($i ~ /"started"/) { s = $(i + 1) + 0; if (min == "" || s < min) min = s }
-        if ($i ~ /"finished"/) { f = $(i + 1) + 0; if (f > max) max = f }
-    }
-} END { printf "%.2f", max - min }')"
+span="$(span "$tmp"/sleep-*.json)"
 if [ "$coroutines" = on ]; then
     awk "BEGIN { exit !($span < 1.8) }" && pass "six 1 s requests took ${span} s on one worker" \
         || fail "six 1 s requests took ${span} s - coroutines should serve them at once"
@@ -97,6 +102,28 @@ if [ "$coroutines" = on ]; then
         || fail 'UnsafeGreeter answered every name - it should have been shared between the coroutines'
 else
     [ "$wrong_unsafe" = 0 ] && pass 'UnsafeGreeter answered every name' || fail "UnsafeGreeter got $wrong_unsafe names wrong"
+fi
+
+# Doctrine: the page writes a row through the ORM and reads it back from MySQL.
+visit="$(curl -fs "$url/doctrine" | sed -n 's|.*Your visit is row <strong>\([0-9]*\)</strong>.*|\1|p')"
+[ -n "$visit" ] && pass "/doctrine wrote row $visit" || fail '/doctrine did not write a row'
+
+# Six one-second queries at once. With coroutines one worker runs them all, each on a connection of its own;
+# without, each of the two workers runs one at a time on its one connection.
+for i in 1 2 3 4 5 6; do
+    curl -fs "$url/doctrine/sleep?ms=1000&i=$i" > "$tmp/query-$i.json" &
+done
+wait
+span="$(span "$tmp"/query-*.json)"
+connections="$(cat "$tmp"/query-*.json | grep -o '"connection":[0-9]*' | sort -u | wc -l | tr -d ' ')"
+if [ "$coroutines" = on ]; then
+    awk "BEGIN { exit !($span < 1.8) }" && [ "$connections" = 6 ] \
+        && pass "six 1 s queries took ${span} s on $connections connections" \
+        || fail "six 1 s queries took ${span} s on $connections connections - coroutines should run them at once, on 6"
+else
+    awk "BEGIN { exit !($span >= 2.5) }" && [ "$connections" -le 2 ] \
+        && pass "six 1 s queries took ${span} s on $connections connections" \
+        || fail "six 1 s queries took ${span} s on $connections connections - two workers should need about 3 s, on 2"
 fi
 
 if [ "$failures" -gt 0 ]; then

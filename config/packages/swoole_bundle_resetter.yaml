@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../schema.json
+# swoole-bundle/resetter-bundle keeps Doctrine's connections usable in a worker that lives for many requests. With
+# coroutines, swoole-bundle needs it for Doctrine. Without coroutines it is optional, and worth having in production.
+swoole_bundle_resetter:
+    # Ping a connection at most once every 20 seconds, and open it again if the database server closed it. The ping
+    # runs at the start of a request, or with coroutines when a coroutine takes the connection from its pool. With
+    # no interval, every request pays for a ping. Keep the interval below the server's idle timeout: compose.yaml
+    # sets MySQL's wait_timeout to 30 seconds so that you can watch a reconnect, where MySQL's default is 8 hours.
+    ping_interval: 20

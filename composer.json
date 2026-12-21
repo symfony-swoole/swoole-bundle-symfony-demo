@@ -9,8 +9,12 @@
     "php": "^8.4",
     "ext-ctype": "*",
     "ext-iconv": "*",
+    "doctrine/doctrine-bundle": "^3.4",
+    "doctrine/doctrine-migrations-bundle": "^4.0",
+    "doctrine/orm": "^3.8",
     "lisachenko/z-engine": "8.4.x-dev || 8.5.x-dev || 8.6.x-dev",
-    "swoole-bundle/swoole-bundle": "^0.37.1",
+    "swoole-bundle/resetter-bundle": "^2.3",
+    "swoole-bundle/swoole-bundle": "^0.38.0",
     "symfony/console": "8.2.*",
     "symfony/dotenv": "8.2.*",
     "symfony/flex": "^2",
@@ -19,8 +23,7 @@
     "symfony/monolog-bundle": "^4.1",
     "symfony/runtime": "8.2.*",
     "symfony/twig-bundle": "8.2.*",
-    "symfony/yaml": "8.2.*",
-    "webmozart/assert": "^2.6"
+    "symfony/yaml": "8.2.*"
   },
   "config": {
     "allow-plugins": {
@@ -71,7 +74,8 @@
   "extra": {
     "symfony": {
       "allow-contrib": false,
-      "require": "8.2.*"
+      "require": "8.2.*",
+      "docker": false
     }
   }
 }

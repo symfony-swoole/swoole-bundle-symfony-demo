@@ -29,6 +29,11 @@
         swoole-bundle cannot tell which of your services keep state - you list them. More on that:
         <a href="https://github.com/symfony-swoole/swoole-bundle-symfony-demo/wiki/Coroutines">wiki</a>.
     </p>
+
+    {{ include('_coroutines.html.twig', {
+        off: 'Greeter and UnsafeGreeter answer every name right.',
+        on: 'Greeter answers every name right. UnsafeGreeter mixes the names up.',
+    }) }}
 {% endblock %}
 
 {% block javascripts %}

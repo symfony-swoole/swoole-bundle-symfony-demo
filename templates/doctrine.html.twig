@@ -1,0 +1,146 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Doctrine - {{ parent() }}{% endblock %}
+
+{% block body %}
+    <h1>Doctrine</h1>
+    <p class="lead">
+        Your visit is row <strong>{{ visit.id }}</strong>, written by worker {{ visit.worker }} on database connection
+        <strong>{{ visit.connectionId }}</strong>.
+    </p>
+
+    <p>
+        Each load of this page writes a row through Doctrine ORM and reads the latest ten back, from MySQL. A worker
+        keeps its connection and its entity manager from one request to the next, so the connection number stays the
+        same while one worker serves you.
+        {% if runtime.Coroutines == 'on' %}
+            With coroutines, each request takes a connection and an entity manager from the worker's pool, and gives
+            them back when it ends: a request that runs while others wait for the database gets another one.
+        {% else %}
+            Symfony clears the entity manager between requests, so no entity loaded by one request is seen by the
+            next.
+        {% endif %}
+    </p>
+
+    <table class="results">
+        <thead>
+            <tr>
+                <th>Row</th><th>Worker</th><th>Pid</th>
+                {% if runtime.Coroutines == 'on' %}<th>Coroutine</th>{% endif %}
+                <th>Connection</th><th>Time (UTC)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in visits %}
+                <tr>
+                    <td>{{ row.id }}</td><td>{{ row.worker }}</td><td>{{ row.pid }}</td>
+                    {% if runtime.Coroutines == 'on' %}<td>{{ row.coroutine }}</td>{% endif %}
+                    <td>{{ row.connectionId }}</td><td>{{ row.visitedAt|date('H:i:s') }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <h2 id="resetter">A connection the database closed</h2>
+    <p>
+        MySQL closes a connection that stays idle for <code>wait_timeout</code> seconds: 8 hours by default,
+        <strong>{{ wait_timeout }}</strong> seconds in this demo's database. A worker that gets no request for that
+        long still holds the closed connection, and without help the first query of its next request fails with
+        "MySQL server has gone away".
+    </p>
+    <p>
+        DoctrineBundle helps a little: at the start of a request it closes a connection that was opened more than
+        <code>idle_connection_ttl</code> seconds ago, 600 by default, and the next query opens a new one. That
+        covers MySQL's default timeout. It does not cover a shorter timeout, such as this demo's, or a connection
+        that broke for another reason, such as a database restart or a failover.
+    </p>
+    <p>
+        The <a href="https://github.com/symfony-swoole/resetter-bundle">resetter bundle</a>,
+        <code>swoole-bundle/resetter-bundle</code>, pings the connection before it is used and opens it again when
+        the database has closed it. It pings at most once every <strong>{{ ping_interval }}</strong> seconds
+        (<code>ping_interval</code> in <code>config/packages/swoole_bundle_resetter.yaml</code>), so most requests
+        pay nothing for it. The interval has to stay below the database's timeout.
+    </p>
+    <p class="callout">
+        Try it: note the connection number above, leave the page alone for more than {{ wait_timeout }} seconds, and
+        reload. The page loads, on a new connection.
+    </p>
+    <p>
+        With coroutines, swoole-bundle needs the resetter bundle to use Doctrine: it pings each pooled connection
+        through it when a coroutine takes the connection from the pool. Without coroutines, the resetter bundle is optional, and worth
+        having in production.
+    </p>
+
+    <h2 id="queries">Queries that wait</h2>
+    <p class="lead">Six requests to <code>/doctrine/sleep?ms=1000</code>, sent at the same moment.</p>
+    <p>
+        Each request runs <code>SELECT SLEEP(1)</code>: a query that keeps the database busy for one second, as a
+        slow report would. Without coroutines a worker waits for its query, so two workers take about three
+        seconds for the six, on two connections. With coroutines one worker sends all six queries at once, each on a
+        connection of its own, and they finish after about one second. A worker opens at most 20 connections
+        (<code>doctrine_processor_config</code> in <code>config/packages/swoole.yaml</code>), because the database
+        limits the connections of all workers together.
+    </p>
+
+    <p><button id="run" type="button">Send six requests</button> <span id="total"></span></p>
+    <div id="timeline" class="timeline"></div>
+
+    {{ include('_coroutines.html.twig', {
+        off: 'Six one-second queries take about 3 s, on two connections: one for each worker.',
+        on: 'Six one-second queries take about 1 s, on six connections of one worker.',
+    }) }}
+
+    {{ include('_wrk.html.twig', {benchmarks: [
+        {
+            path: '/doctrine/sleep?ms=100',
+            connections: 100,
+            about: 'Queries of 100 ms, 100 at a time. Without coroutines each worker runs one query at a time: about 20 requests a second for two workers. With coroutines one worker runs as many queries at once as it has connections: about 200 requests a second with 20 connections.',
+        },
+        {
+            path: '/doctrine/visits',
+            connections: 50,
+            about: 'An ORM query that the database answers at once, and the hydration of ten entities: what Doctrine costs per request. Coroutines do not make it faster.',
+        },
+    ]}) }}
+{% endblock %}
+
+{% block javascripts %}
+<script>
+document.getElementById('run').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    const timeline = document.getElementById('timeline');
+    const total = document.getElementById('total');
+    button.disabled = true;
+    timeline.replaceChildren();
+    total.textContent = 'running…';
+
+    const sent = performance.now();
+    const results = await Promise.all([...Array(6).keys()].map(async (i) => {
+        const response = await fetch('{{ path('doctrine_sleep') }}?ms=1000&i=' + i, {cache: 'no-store'});
+        return await response.json();
+    }));
+    const elapsed = (performance.now() - sent) / 1000;
+
+    const first = Math.min(...results.map((r) => r.started));
+    const scale = Math.max(elapsed, ...results.map((r) => r.finished - first));
+    results.forEach((r, i) => {
+        const row = document.createElement('div');
+        row.className = 'row';
+        const label = document.createElement('span');
+        label.textContent = `#${i + 1} worker ${r.worker}, connection ${r.connection}`;
+        const track = document.createElement('span');
+        track.className = 'track';
+        const bar = document.createElement('span');
+        bar.className = 'bar';
+        bar.style.left = ((r.started - first) / scale * 100) + '%';
+        bar.style.width = ((r.finished - r.started) / scale * 100) + '%';
+        track.append(bar);
+        row.append(label, track);
+        timeline.append(row);
+    });
+    const connections = new Set(results.map((r) => r.connection)).size;
+    total.textContent = `all six answered in ${elapsed.toFixed(2)} s, on ${connections} connection${connections === 1 ? '' : 's'}`;
+    button.disabled = false;
+});
+</script>
+{% endblock %}

@@ -46,6 +46,7 @@ jobs:
           PROD_APP_ENV=prod $COMPOSE up -d prod
           bin/smoke-test
           bin/check-task-worker "$COMPOSE logs prod"
+          bin/check-reconnect
           $COMPOSE down
 
       - name: Check the coroutines environment
@@ -53,11 +54,12 @@ jobs:
           PROD_APP_ENV=coroutines $COMPOSE up -d prod
           bin/smoke-test
           bin/check-task-worker "$COMPOSE logs prod"
+          bin/check-reconnect
           $COMPOSE down
 
       - name: Server output
         if: failure()
-        run: $COMPOSE logs prod
+        run: $COMPOSE logs prod db
 
   dev:
     name: dev container, ${{ matrix.combination }}
