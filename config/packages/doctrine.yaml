@@ -15,14 +15,6 @@ doctrine:
             App:
                 dir: '%kernel.project_dir%/src/Entity'
                 prefix: 'App\Entity'
-        # Off because of swoole-bundle v0.37.1 with coroutines: once an entity manager exists, this argument resolver
-        # takes one from the pool for each service argument of a controller, such as App\Service\Runtime, and the
-        # request keeps it until it ends. Every request then counts against the pool's limit
-        # (doctrine_processor_config in swoole.yaml), whether it uses Doctrine or not. The demo maps no entity from
-        # a route, so it does not need the resolver. Fixed by
-        # https://github.com/symfony-swoole/swoole-bundle/pull/544: remove this once a release has it.
-        controller_resolver:
-            enabled: false
 
 when@test:
     doctrine:

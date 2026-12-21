@@ -4942,12 +4942,14 @@
                                                 "default": false
                                             },
                                             "service_name": {
-                                                "$ref": "#/$defs/types/scalar"
+                                                "$ref": "#/$defs/types/scalar",
+                                                "default": "web"
                                             }
                                         },
                                         "additionalProperties": false,
                                         "default": {
-                                            "enabled": false
+                                            "enabled": false,
+                                            "service_name": "web"
                                         }
                                     },
                                     "access_log": {
@@ -4992,7 +4994,8 @@
                                     "blackfire_profiler": false,
                                     "blackfire_monitoring": false,
                                     "tideways_apm": {
-                                        "enabled": false
+                                        "enabled": false,
+                                        "service_name": "web"
                                     },
                                     "access_log": {
                                         "enabled": false,
@@ -5162,7 +5165,8 @@
                                 "blackfire_profiler": false,
                                 "blackfire_monitoring": false,
                                 "tideways_apm": {
-                                    "enabled": false
+                                    "enabled": false,
+                                    "service_name": "web"
                                 },
                                 "access_log": {
                                     "enabled": false,

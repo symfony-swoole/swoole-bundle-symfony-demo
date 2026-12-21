@@ -127,7 +127,7 @@ The [wiki](../../wiki) explains what the demo does and why:
 - [Doctrine with swoole-bundle](https://github.com/symfony-swoole/swoole-bundle/blob/develop/docs/swoole-doctrine.md) - in the bundle's documentation: what the bundle and the resetter bundle do, with and without coroutines
 - [Building your own image](../../wiki/Building-your-own-image)
 - [Performance settings](../../wiki/Performance-settings) - the JIT, which the demo turns on, and io_uring, which it can build with
-- [Known issues](../../wiki/Known-issues) - workarounds this demo still carries for swoole-bundle v0.37.1, and what v0.37.1 fixed
+- [Known issues](../../wiki/Known-issues) - workarounds this demo carries for swoole-bundle bugs, and the releases that fixed them
 
 The bundle's own documentation is in [its repository](https://github.com/symfony-swoole/swoole-bundle#readme).
 

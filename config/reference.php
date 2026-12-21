@@ -613,7 +613,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *             blackfire_monitoring?: bool|Param, // Default: false
  *             tideways_apm?: array{
  *                 enabled?: bool|Param, // Default: false
- *                 service_name?: scalar|Param|null,
+ *                 service_name?: scalar|Param|null, // Default: "web"
  *             },
  *             access_log?: array{
  *                 enabled?: bool|Param, // Default: false

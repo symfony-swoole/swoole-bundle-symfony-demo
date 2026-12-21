@@ -11,7 +11,7 @@ use Symfony\Component\HttpKernel\Kernel as BaseKernel;
 
 /**
  * CoroutinesSupportingKernel is what lets the "coroutines" environment run each request in a coroutine of its
- * own. Where coroutines are off (dev, prod) it only starts z-engine, which swoole-bundle v0.37.1 does on every boot,
+ * own. Where coroutines are off (dev, prod) it only starts z-engine, which swoole-bundle v0.38.0 does on every boot,
  * so one kernel serves every environment.
  *
  * Since Symfony 8.1 MicroKernelTrait has initializeContainer() and getContainerBaseClass() of its own, and the

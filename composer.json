@@ -14,7 +14,7 @@
     "doctrine/orm": "^3.8",
     "lisachenko/z-engine": "8.4.x-dev || 8.5.x-dev || 8.6.x-dev",
     "swoole-bundle/resetter-bundle": "^2.3",
-    "swoole-bundle/swoole-bundle": "^0.37.1",
+    "swoole-bundle/swoole-bundle": "^0.38.0",
     "symfony/console": "8.2.*",
     "symfony/dotenv": "8.2.*",
     "symfony/flex": "^2",

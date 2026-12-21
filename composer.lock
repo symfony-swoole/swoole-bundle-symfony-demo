@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c8ff5c2bbcb839675492f7db660f73f0",
+    "content-hash": "f1f0d7ca406f3082ebac5a69bf829f15",
     "packages": [
         {
             "name": "beberlei/assert",
@@ -1841,16 +1841,16 @@
         },
         {
             "name": "swoole-bundle/swoole-bundle",
-            "version": "v0.37.1",
+            "version": "v0.38.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony-swoole/swoole-bundle.git",
-                "reference": "8b51288104bc223a9c824e5678cc9efa85a3ff81"
+                "reference": "f8d5804813c559e2ab31c273d9e5365757f02245"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony-swoole/swoole-bundle/zipball/8b51288104bc223a9c824e5678cc9efa85a3ff81",
-                "reference": "8b51288104bc223a9c824e5678cc9efa85a3ff81",
+                "url": "https://api.github.com/repos/symfony-swoole/swoole-bundle/zipball/f8d5804813c559e2ab31c273d9e5365757f02245",
+                "reference": "f8d5804813c559e2ab31c273d9e5365757f02245",
                 "shasum": ""
             },
             "require": {
@@ -1977,13 +1977,13 @@
                 "ext-inotify": "To enable HMR",
                 "lisachenko/z-engine": "To be able to use coroutines.",
                 "openswoole/core": "On OpenSwoole, to run long running commands in task workers (swoole.task_worker.commands). Ships OpenSwoole\\Core\\Coroutine\\WaitGroup, which the extension does not; swoole has its own and needs nothing.",
-                "swoole-bundle/resetter-bundle": "To be able to recover Doctrine Entity Managers from errors",
+                "swoole-bundle/resetter-bundle": "To keep Doctrine connections alive between requests. Required to use Doctrine with coroutines.",
                 "symfony/error-handler": "To use Symfony Error Handler",
                 "symfony/mailer": "To give every coroutine a mail transport of its own, so two sends cannot interleave on one SMTP connection.",
                 "symfony/mercure": "To give every coroutine a traced Mercure hub of its own when the profiler is on, so two publishes cannot write one trace.",
                 "symfony/messenger": "For using Symfony Messenger Swoole Task Transport."
             },
-            "type": "library",
+            "type": "symfony-bundle",
             "extra": {
                 "symfony": {
                     "require": "7.4.*"
@@ -2026,7 +2026,7 @@
             ],
             "support": {
                 "issues": "https://github.com/symfony-swoole/swoole-bundle/issues",
-                "source": "https://github.com/symfony-swoole/swoole-bundle/tree/v0.37.1"
+                "source": "https://github.com/symfony-swoole/swoole-bundle/tree/v0.38.0"
             },
             "funding": [
                 {
@@ -2038,7 +2038,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-19T00:06:32+00:00"
+            "time": "2026-12-21T13:46:27+00:00"
         },
         {
             "name": "symfony/cache",
